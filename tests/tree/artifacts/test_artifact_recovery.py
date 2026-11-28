@@ -110,6 +110,7 @@ def capacity_v0_child(run, src, _cut=None):
     The patch lives in the child only, so the resuming parent copies normally.
     """
     shutil.copy2 = raiser(errno.ENOSPC)
+    os.copy_file_range = raiser(errno.ENOSPC)  # Linux, Python < 3.14 copies with it
     try:
         create(run, src)
     except ArtifactCapacityError:
@@ -229,6 +230,7 @@ def test_failed_workspace_without_abandonment_is_abandoned(tmp_path, monkeypatch
     run, src = tmp_path / "run", seed(tmp_path)
     with create(run, src) as store:
         monkeypatch.setattr(shutil, "copy2", raiser(errno.EIO))
+        monkeypatch.setattr(os, "copy_file_range", raiser(errno.EIO), raising=False)
         with pytest.raises(ArtifactError):
             store.materialize_candidate("a1")
         assert events(store)[-1] == "workspace_failed"
@@ -273,6 +275,7 @@ def test_capacity_failed_seal_copy_is_rerun(tmp_path, monkeypatch):
         workspace = store.materialize_candidate("a1")
         write(workspace, "skills/SKILL.md", b"better")
         monkeypatch.setattr(shutil, "copy2", raiser(errno.ENOSPC))
+        monkeypatch.setattr(os, "copy_file_range", raiser(errno.ENOSPC), raising=False)
         with pytest.raises(ArtifactCapacityError):
             store.seal("a1")
         assert events(store)[-1] == "artifact_copy_failed"
@@ -345,6 +348,7 @@ def test_capacity_failed_promotion_copy_is_rerun(tmp_path, monkeypatch):
         write(workspace, "skills/SKILL.md", b"better")
         ref = store.seal("a1")
         monkeypatch.setattr(shutil, "copy2", raiser(errno.ENOSPC))
+        monkeypatch.setattr(os, "copy_file_range", raiser(errno.ENOSPC), raising=False)
         with pytest.raises(ArtifactCapacityError):
             store.promote(decision(store, "a1", ref))
     monkeypatch.undo()

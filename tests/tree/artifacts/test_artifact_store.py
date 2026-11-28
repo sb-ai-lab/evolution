@@ -273,16 +273,16 @@ def test_capacity_exhaustion_closes_session_and_publishes_nothing(tmp_path, monk
 
     with create(tmp_path) as store:
         store.materialize_candidate("a1")
-        real = shutil.copy2
 
         def boom(src, dst, *a, **k):
             raise OSError(errno.ENOSPC, "disk full")
 
         monkeypatch.setattr(shutil, "copy2", boom)
+        monkeypatch.setattr(os, "copy_file_range", boom, raising=False)
         with pytest.raises(ArtifactCapacityError) as info:
             store.seal("a1")
         assert info.value.code == "storage_capacity_exhausted"
-        monkeypatch.setattr(shutil, "copy2", real)
+        monkeypatch.undo()  # restore both copy paths
         assert not (tmp_path / "run/artifacts/candidates/a1").exists()
         assert list((tmp_path / "run/artifacts/.staging").iterdir()) == []
         assert events(store)[-1] == "artifact_copy_failed"
@@ -304,6 +304,7 @@ def test_workspace_copy_failure_records_a_failed_terminal(tmp_path, monkeypatch)
 
     with create(tmp_path) as store:
         monkeypatch.setattr(shutil, "copy2", boom)
+        monkeypatch.setattr(os, "copy_file_range", boom, raising=False)
         with pytest.raises(ArtifactError) as info:
             store.materialize_candidate("a1")
         assert info.value.code == "io_failure"
@@ -696,6 +697,7 @@ def test_a_capacity_fault_at_the_failure_terminal_is_typed_and_recoverable(tmp_p
             raise OSError(errno.ENOSPC, "disk full")
 
         monkeypatch.setattr(shutil, "copy2", boom)
+        monkeypatch.setattr(os, "copy_file_range", boom, raising=False)
         real = store.ledger.append
 
         def append(event, payload, operation_id=None):

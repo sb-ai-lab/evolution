@@ -254,7 +254,7 @@ def test_help_exposes_progress():
     for kind in ("evolve", "evaluate"):
         result = runner.invoke(tree_app, [kind, "--help"])
         assert result.exit_code == 0
-        assert "--progress" in result.stdout
+        assert "--progress" in re.sub(r"\x1b\[[0-9;]*m", "", result.stdout)  # CI forces color
 
 
 @pytest.mark.parametrize("kind", ["evolve", "evaluate"])
