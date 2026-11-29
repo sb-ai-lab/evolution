@@ -1365,6 +1365,17 @@ def test_serve_refuses_a_non_loopback_host_before_binding(allowed, monkeypatch):
         serve(target, host="0.0.0.0")
 
 
+def test_serve_binds_without_reverse_dns(allowed, monkeypatch):
+    def unexpected_lookup(host):
+        pytest.fail(f"binding the local target tried to resolve {host}")
+
+    monkeypatch.setattr(socket, "getfqdn", unexpected_lookup)
+    target = ReferenceTarget(allowed_artifact_root=allowed, policy=POLICY)
+    with serve(target) as server:
+        assert server.server_name == "127.0.0.1"
+        assert server.server_port == server.server_address[1]
+
+
 def test_serve_binds_localhost(allowed):
     target = ReferenceTarget(allowed_artifact_root=allowed, policy=POLICY)
     server = serve(target, host="localhost", port=0)

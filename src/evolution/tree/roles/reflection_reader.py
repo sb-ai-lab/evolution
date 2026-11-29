@@ -18,6 +18,7 @@ from collections.abc import Callable, Iterator, Mapping
 from dataclasses import dataclass
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from socketserver import TCPServer
 from typing import Any, Final, cast
 from urllib.parse import urlparse
 
@@ -508,6 +509,11 @@ class _LoopbackServer(ThreadingHTTPServer):
         self.session = session
         self._connections: set[Any] = set()
         self._connections_lock = threading.Lock()
+
+    def server_bind(self) -> None:
+        # The reader listens on numeric loopback and does not need reverse DNS.
+        TCPServer.server_bind(self)
+        self.server_name, self.server_port = cast(tuple[str, int], self.server_address[:2])
 
     def add_connection(self, connection: Any) -> None:
         with self._connections_lock:

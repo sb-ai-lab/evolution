@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import socket
 import subprocess
 import sys
 import threading
@@ -22,7 +23,13 @@ from evolution.tree.roles.reflection_reader import (
 pytestmark = pytest.mark.slow
 
 
-def test_native_and_real_client_dispatch_the_same_allowlisted_operation() -> None:
+def test_native_and_real_client_dispatch_the_same_allowlisted_operation(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def reject_reverse_dns(*args: object) -> str:
+        pytest.fail("the reflection reader must bind loopback without reverse DNS")
+
+    monkeypatch.setattr(socket, "getfqdn", reject_reverse_dns)
     view = FrozenReflectionView({"list_records": lambda arguments: {"items": [arguments["id"]]}})
     with view.open_operation("round-17", {"list_records"}) as reader:
         assert reader.dispatch("list_records", {"id": "case-a"}) == {"items": ["case-a"]}
